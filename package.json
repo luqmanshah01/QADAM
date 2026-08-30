@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
     "placeholders": "node scripts/generate-placeholders.mjs",
@@ -21,7 +21,8 @@
     "test:cart": "node --env-file=.env scripts/cart-test.mjs",
     "test:reset": "node --env-file=.env scripts/reset-test.mjs",
     "test:otp": "node --env-file=.env scripts/otp-test.mjs",
-    "test:search": "node --env-file=.env scripts/search-stats-test.mjs"
+    "test:search": "node --env-file=.env scripts/search-stats-test.mjs",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.9.1",
