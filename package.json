@@ -6,21 +6,50 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "placeholders": "node scripts/generate-placeholders.mjs",
+    "shots": "node scripts/screenshot.mjs",
+    "photos": "node scripts/fetch-photos.mjs",
+    "links": "node scripts/link-check.mjs",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "db:reset": "prisma migrate reset --force",
+    "test:api": "node --env-file=.env scripts/api-test.mjs",
+    "test:products": "node --env-file=.env scripts/product-test.mjs",
+    "test:accounts": "node --env-file=.env scripts/account-test.mjs",
+    "test": "npm run db:seed && npm run test:api && npm run test:products && npm run test:accounts && npm run test:cart && npm run test:reset && npm run test:otp && npm run test:search",
+    "test:cart": "node --env-file=.env scripts/cart-test.mjs",
+    "test:reset": "node --env-file=.env scripts/reset-test.mjs",
+    "test:otp": "node --env-file=.env scripts/otp-test.mjs",
+    "test:search": "node --env-file=.env scripts/search-stats-test.mjs"
   },
   "dependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.9.1",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.9.1",
+    "better-sqlite3": "^13.0.3",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.33.0",
     "next": "16.3.2",
+    "pg": "^8.23.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "sharp": "^0.35.3",
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.2",
+    "prisma": "^7.9.1",
+    "puppeteer-core": "^25.8.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.12",
     "typescript": "^5"
   }
 }

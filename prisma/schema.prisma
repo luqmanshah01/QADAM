@@ -1,0 +1,294 @@
+// THE DATA STRUCTURE
+//
+// This file is the shape of the whole shop: every table, every field, and how
+// they connect. Prisma reads it and builds the real database from it.
+//
+// A note on money: every amount is a whole number of rupees stored as an
+// integer. Prices are never stored as decimals — 0.1 + 0.2 does not equal 0.3
+// in a computer, and a shop that rounds badly loses money one order at a time.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------------------------------------------------------------------------
+// CATALOGUE
+// ---------------------------------------------------------------------------
+
+/// A thing we sell, e.g. "Oxford Leather Derby".
+/// A Product on its own is not buyable — you buy a ProductVariant.
+model Product {
+  id             String  @id @default(cuid())
+  /// Used in the URL: /product/oxford-leather-derby
+  slug           String  @unique
+  title          String
+  description    String
+  /// "shoes" or "clothes". SQLite has no enum type, so this is checked in code.
+  category       String
+  /// Selling price in whole rupees.
+  price          Int
+  /// The old, higher price, shown crossed out. Null when not on sale.
+  compareAtPrice Int?
+  /// What the supplier charges us. Never sent to the browser.
+  costPrice      Int
+  sku            String  @unique
+  /// Lets us hide a product without deleting it and breaking old orders.
+  isActive       Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  images     ProductImage[]
+  variants   ProductVariant[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([category])
+  @@index([isActive])
+}
+
+/// One photograph. A separate table because SQLite cannot store a list of
+/// strings in a column, and because ordering the gallery needs a position.
+model ProductImage {
+  id        String @id @default(cuid())
+  productId String
+  url       String
+  /// 0 is the main image shown on the product card.
+  position  Int    @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, position])
+}
+
+/// One buyable version: a specific size in a specific colour, with its own
+/// stock. This table exists because stock is per size — shoe size 40 sells out
+/// while 42 sits untouched, and one shared number would keep selling size 40.
+model ProductVariant {
+  id        String @id @default(cuid())
+  productId String
+  size      String
+  colour    String
+  /// How many of THIS exact size and colour remain.
+  stock     Int    @default(0)
+  sku       String @unique
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, size, colour])
+  @@index([productId])
+}
+
+// ---------------------------------------------------------------------------
+// PEOPLE
+// ---------------------------------------------------------------------------
+
+/// A user account. Customers are NOT required to have one — see Order.
+/// In practice this is mainly the shop owner's admin login.
+model User {
+  id            String  @id @default(cuid())
+  name          String
+  email         String  @unique
+  /// The scrambled password, never the password itself.
+  passwordHash  String
+  phone         String?
+  address       String?
+  city          String?
+  /// "customer" or "admin". This one field is what authorisation checks.
+  role          String  @default("customer")
+  /// Did they pass phone verification?
+  phoneVerified Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions    Session[]
+  orders      Order[]
+  cartItems   CartItem[]
+  resetTokens PasswordResetToken[]
+
+  @@index([phone])
+}
+
+/// A one-time link for resetting a forgotten password.
+///
+/// Only a hash of the token is stored, never the token itself — exactly like a
+/// password. If somebody stole the database they still could not use these
+/// rows to take over an account, because the real token only ever existed in
+/// the email that was sent.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  /// Set the moment it is used, so a link cannot be reused.
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A logged-in session. The browser holds only the token, in a cookie it
+/// cannot read from JavaScript. Everything else stays on the server, so a
+/// session can be revoked instantly by deleting this row.
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A one-time code sent by SMS to prove a phone number is real and reachable.
+///
+/// This is the main defence against fake Cash-on-Delivery orders. Anybody can
+/// type a made-up number into a checkout form; almost nobody can receive a
+/// text on a number they do not hold. Every parcel sent to a fake number costs
+/// the delivery out, the delivery back, and the stock sitting in a van.
+///
+/// Only a hash of the code is stored — the same reasoning as passwords.
+model PhoneVerification {
+  id        String    @id @default(cuid())
+  /// Normalised to 03XXXXXXXXX so lookups match however it was typed.
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  /// Wrong guesses so far. A six-digit code is guessable if you allow enough.
+  attempts  Int       @default(0)
+  verifiedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// SHOPPING
+// ---------------------------------------------------------------------------
+
+/// One line in somebody's basket.
+///
+/// `userId` is optional on purpose. A shopper arriving from a Facebook advert
+/// has no account, and forcing them to make one before the basket is the
+/// largest single cause of abandonment in a Pakistani COD shop. Guests are
+/// identified by `sessionId` — a random id kept in their own browser.
+model CartItem {
+  id        String  @id @default(cuid())
+  userId    String?
+  sessionId String?
+  productId String
+  variantId String
+  quantity  Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// ORDERS
+// ---------------------------------------------------------------------------
+
+/// One delivery: who it goes to, where, what it costs, and where it has got to.
+///
+/// The customer's details are copied onto the order rather than linked to a
+/// profile. If someone later edits their address, a parcel already delivered
+/// must still show where it actually went.
+model Order {
+  id          String  @id @default(cuid())
+  /// Short and readable, e.g. QD-4821. Nobody can read a cuid down the phone.
+  orderNumber String  @unique
+  userId      String?
+
+  /// pending -> confirmed -> shipped -> delivered, or cancelled / returned.
+  status String @default("pending")
+
+  customerName  String
+  /// Always stored as 03XXXXXXXXX so lookups match however it was typed.
+  customerPhone String
+  address       String
+  city          String
+  landmark      String?
+  notes         String?
+
+  subtotal       Int
+  deliveryCharge Int
+  total          Int
+  paymentMethod  String @default("cod")
+
+  /// Has this order been confirmed by phone? The main defence against the
+  /// fake orders that make Cash on Delivery expensive.
+  isVerified Boolean @default(false)
+
+  courierName    String?
+  trackingNumber String?
+
+  placedAt  DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User?       @relation(fields: [userId], references: [id])
+  items OrderItem[]
+
+  @@index([customerPhone])
+  @@index([status])
+  @@index([placedAt])
+}
+
+/// One product inside an order.
+///
+/// This table is why an order can contain more than one thing. Without it, a
+/// customer buying shoes and a shirt would create two separate orders, two
+/// delivery charges and two parcels.
+///
+/// Everything is copied in at the moment of sale. If the shoes sold at
+/// Rs 4,500 and the price later rises to Rs 5,200, this order must still read
+/// Rs 4,500 — reading the price live would quietly rewrite history.
+model OrderItem {
+  id      String @id @default(cuid())
+  orderId String
+
+  /// Nullable, and left behind if the product is ever deleted, so that
+  /// removing an old product cannot destroy the order history.
+  productId String?
+  variantId String?
+
+  titleAtPurchase  String
+  sizeAtPurchase   String
+  colourAtPurchase String
+  imageAtPurchase  String
+  priceAtPurchase  Int
+  /// What the supplier charged us for this item, on the day it sold.
+  ///
+  /// Stored here rather than read from the product later, because supplier
+  /// prices move. Without this, last month's profit would be recalculated with
+  /// this month's costs and every historic figure would quietly change.
+  /// Orders placed before this field existed hold 0 and are excluded from
+  /// profit reporting.
+  costAtPurchase   Int @default(0)
+  quantity         Int
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}

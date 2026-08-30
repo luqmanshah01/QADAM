@@ -1,26 +1,96 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  DESIGN TOKENS
+  -------------
+  These are the store's colours, fonts and shapes, defined once.
+
+  Every value below becomes a Tailwind class automatically:
+    --color-brand-500  ->  bg-brand-500, text-brand-500, border-brand-500
+    --font-display     ->  font-display
+    --radius-card      ->  rounded-card
+
+  Change a value here and it changes everywhere on the site. This is why we
+  build the tokens BEFORE the pages — otherwise "polish" means editing every
+  page instead of editing this one file.
+*/
+@theme {
+  /* Brand — a warm gold. Used for prices, sale badges and the main buy button. */
+  --color-brand-50: #fdf8ef;
+  --color-brand-100: #f9ecd2;
+  --color-brand-200: #f2d7a3;
+  --color-brand-300: #e8bd6d;
+  --color-brand-400: #dda343;
+  --color-brand-500: #c8882b;
+  --color-brand-600: #a86c21;
+  --color-brand-700: #86531d;
+  --color-brand-800: #6d431d;
+  --color-brand-900: #5b381b;
+
+  /* Ink — warm neutral greys. Text, borders, backgrounds and surfaces. */
+  --color-ink-50: #f8f7f5;
+  --color-ink-100: #efedea;
+  --color-ink-200: #ddd9d3;
+  --color-ink-300: #c3bdb4;
+  --color-ink-400: #a09990;
+  --color-ink-500: #837b72;
+  --color-ink-600: #6a635b;
+  --color-ink-700: #57514b;
+  --color-ink-800: #3a3631;
+  --color-ink-900: #1c1a17;
+  --color-ink-950: #121110;
+
+  /* Status colours — in stock, low stock, sold out, errors. */
+  --color-success-50: #eaf6ef;
+  --color-success-600: #1f7a4d;
+  --color-danger-50: #fdefee;
+  --color-danger-600: #b4322a;
+
+  /* Fonts. The variables come from next/font in layout.tsx. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  /* Corner rounding, so cards and buttons stay consistent. */
+  --radius-card: 0.875rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+  Base styles — the defaults every page starts from.
+*/
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background-color: var(--color-white);
+    color: var(--color-ink-900);
+  }
+
+  /* Headings use the display font without us repeating the class everywhere. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  /* A visible focus ring for keyboard users. Never remove this. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  /* Respect the phone setting "reduce motion" for people who get motion sick. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }

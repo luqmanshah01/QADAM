@@ -39,3 +39,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# visual checks
+/screenshots
+
+/src/generated/prisma
+
+# local database
+/dev.db
+/prisma/*.db
+
+# local email outbox
+/.mail
+
+# Prisma installs the same agent docs into three folders. Keep one.
+/.windsurf
+/.agents
