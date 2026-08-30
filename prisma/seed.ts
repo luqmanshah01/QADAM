@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 import { products } from "../src/data/products";
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -19,9 +20,15 @@ import { hashPassword } from "../src/lib/password";
  *   npm run db:seed
  */
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL ?? "file:./dev.db",
-});
+/*
+  Pick the adapter from the URL, exactly as src/lib/db.ts does. Hardcoding the
+  SQLite one here meant the seed broke the moment the project moved to Postgres.
+*/
+const url = process.env.DATABASE_URL ?? "file:./dev.db";
+const adapter = url.startsWith("postgres")
+  ? new PrismaPg({ connectionString: url })
+  : new PrismaBetterSqlite3({ url });
+
 const db = new PrismaClient({ adapter });
 
 async function seedCatalogue() {

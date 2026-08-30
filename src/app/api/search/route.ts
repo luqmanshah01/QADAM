@@ -21,11 +21,20 @@ export async function GET(request: Request) {
   const products = await db.product.findMany({
     where: {
       isActive: true,
+      /*
+        `mode: "insensitive"` is not optional here.
+
+        PostgreSQL's LIKE is case-sensitive, so without it a search for
+        "hoodie" misses "Brushed Fleece Hoodie" and "LEATHER" finds nothing at
+        all. SQLite's LIKE happens to ignore case, which is why this only
+        showed up once the shop moved to a real database — and exactly why the
+        tests are run against the database the customers will actually use.
+      */
       OR: [
-        { title: { contains: query } },
-        { description: { contains: query } },
-        { sku: { contains: query } },
-        { category: { contains: query } },
+        { title: { contains: query, mode: "insensitive" } },
+        { description: { contains: query, mode: "insensitive" } },
+        { sku: { contains: query, mode: "insensitive" } },
+        { category: { contains: query, mode: "insensitive" } },
       ],
     },
     select: {

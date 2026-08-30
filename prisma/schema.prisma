@@ -13,7 +13,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ---------------------------------------------------------------------------
@@ -28,7 +28,8 @@ model Product {
   slug           String  @unique
   title          String
   description    String
-  /// "shoes" or "clothes". SQLite has no enum type, so this is checked in code.
+  /// "shoes" or "clothes". Kept as text and checked in code, so adding a
+  /// category later needs no migration.
   category       String
   /// Selling price in whole rupees.
   price          Int
@@ -52,8 +53,8 @@ model Product {
   @@index([isActive])
 }
 
-/// One photograph. A separate table because SQLite cannot store a list of
-/// strings in a column, and because ordering the gallery needs a position.
+/// One photograph. A separate table so the gallery has a defined order and
+/// a product can gain or lose images without rewriting a column.
 model ProductImage {
   id        String @id @default(cuid())
   productId String
