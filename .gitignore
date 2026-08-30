@@ -55,3 +55,6 @@ next-env.d.ts
 # Prisma installs the same agent docs into three folders. Keep one.
 /.windsurf
 /.agents
+
+# ...but the template has no secrets in it and must be shared.
+!.env.example
